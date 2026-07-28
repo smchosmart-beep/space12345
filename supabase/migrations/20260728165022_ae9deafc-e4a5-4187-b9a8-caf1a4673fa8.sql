@@ -1,0 +1,11 @@
+REVOKE ALL ON FUNCTION public.notify(uuid,text,text,text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.on_reservation_decided() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.on_issue_created() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_room_manager(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_usage_stats(date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_role(uuid, public.app_role) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_room_manager(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_usage_stats(date, date) TO authenticated;
