@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, Plus, X } from 'lucide-react'
+import { Building2, Plus, Trash2, X } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   StatusBadge,
   type Column,
 } from '@/components/ui/primitives'
+import { ConfirmDialog } from '@/components/dialogs'
 import { Dialog, useToast } from '@/components/ui/overlay'
 import type { BookingMode, Room } from '@/types'
 import { cn } from '@/lib/utils'
@@ -28,11 +29,12 @@ const BLANK: Room = {
 }
 
 export function AdminRoomsPage() {
-  const { rooms, updateRoom, addRoom, users, bootLoading } = useApp()
+  const { rooms, updateRoom, addRoom, removeRoom, users, bootLoading } = useApp()
   const toast = useToast()
   const [editing, setEditing] = useState<Room | null>(null)
   const [draft, setDraft] = useState<Room>(BLANK)
   const [newItem, setNewItem] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<Room | null>(null)
 
   useEffect(() => {
     if (editing) setDraft(editing)
@@ -86,9 +88,18 @@ export function AdminRoomsPage() {
       key: 'action',
       header: '',
       render: (r) => (
-        <Button variant="ghost" onClick={() => setEditing(r)}>
-          수정
-        </Button>
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" onClick={() => setEditing(r)}>
+            수정
+          </Button>
+          <button
+            onClick={() => setDeleteTarget(r)}
+            className="rounded-full p-2 text-ink-400 transition-colors duration-200 hover:bg-rose-50 hover:text-rose-600"
+            aria-label={`${r.name} 삭제`}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       ),
     },
   ]
@@ -283,6 +294,22 @@ export function AdminRoomsPage() {
           </div>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={deleteTarget ? `${deleteTarget.name} 삭제` : '공간 삭제'}
+        description="이 공간의 예약·이슈 기록도 함께 삭제되고, 시간표에서는 연결이 해제됩니다. 되돌릴 수 없어요."
+        confirmLabel="삭제"
+        danger
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return
+          const name = deleteTarget.name
+          removeRoom(deleteTarget.id)
+          toast(`${name} 공간을 삭제했어요.`)
+          setDeleteTarget(null)
+        }}
+      />
     </>
   )
 }

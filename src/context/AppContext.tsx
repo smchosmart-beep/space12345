@@ -48,6 +48,7 @@ interface AppState {
   periods: Period[];
   updateRoom: (roomId: string, patch: Partial<Room>) => void;
   addRoom: (room: Room) => void;
+  removeRoom: (roomId: string) => void;
 
   getSlots: (weekStart: string) => Slot[];
   updateSlot: (weekStart: string, slotId: string, patch: Partial<Slot>) => void;
@@ -519,6 +520,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const removeRoom = useCallback((roomId: string) => {
+    setRooms((prev) => prev.filter((r) => r.id !== roomId));
+    setReservations((prev) => prev.filter((r) => r.roomId !== roomId));
+    setIssueReports((prev) => prev.filter((i) => i.roomId !== roomId));
+    setScheduleEntries((prev) => prev.map((e) => (e.roomId === roomId ? { ...e, roomId: null } : e)));
+    supabase.from("rooms").delete().eq("id", roomId).then(() => void 0);
+  }, []);
+
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
     if (patch.role) {
@@ -569,6 +578,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     periods,
     updateRoom,
     addRoom,
+    removeRoom,
     getSlots,
     updateSlot,
     clearSlotOverride,
