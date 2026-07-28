@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, Plus, X } from 'lucide-react'
+import { Building2, Plus, Trash2, X } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   StatusBadge,
   type Column,
 } from '@/components/ui/primitives'
+import { ConfirmDialog } from '@/components/dialogs'
 import { Dialog, useToast } from '@/components/ui/overlay'
 import type { BookingMode, Room } from '@/types'
 import { cn } from '@/lib/utils'
