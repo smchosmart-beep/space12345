@@ -578,6 +578,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     periods,
     updateRoom,
     addRoom,
+    removeRoom,
     getSlots,
     updateSlot,
     clearSlotOverride,
