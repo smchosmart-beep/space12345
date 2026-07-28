@@ -48,6 +48,7 @@ interface AppState {
   periods: Period[];
   updateRoom: (roomId: string, patch: Partial<Room>) => void;
   addRoom: (room: Room) => void;
+  removeRoom: (roomId: string) => void;
 
   getSlots: (weekStart: string) => Slot[];
   updateSlot: (weekStart: string, slotId: string, patch: Partial<Slot>) => void;
