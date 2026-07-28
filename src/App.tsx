@@ -32,6 +32,8 @@ function resolveRoute(path: string, params: Record<string, string | undefined>) 
   if (path === "/admin/users") return <AdminUsersPage />;
   if (path === "/admin/rooms") return <AdminRoomsPage />;
   if (path === "/admin/schedule") return <AdminSchedulePage />;
+  if (path === "/admin/periods") return <AdminPeriodsPage />;
+
   if (path === "/admin/stats") return <AdminStatsPage />;
   return <TodayPage />;
 }
