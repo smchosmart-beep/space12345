@@ -14,6 +14,8 @@ import { MySchedulePage } from "@/pages/MySchedulePage";
 import { AdminUsersPage } from "@/pages/admin/AdminUsersPage";
 import { AdminRoomsPage } from "@/pages/admin/AdminRoomsPage";
 import { AdminSchedulePage } from "@/pages/admin/AdminSchedulePage";
+import { AdminPeriodsPage } from "@/pages/admin/AdminPeriodsPage";
+
 import { AdminStatsPage } from "@/pages/admin/AdminStatsPage";
 // 관리자 대기함/리포트 페이지는 원본 소스에 pages/manage 하위로 존재
 import { ManageRequestsPage } from "@/pages/manage/ManageRequestsPage";
@@ -30,6 +32,8 @@ function resolveRoute(path: string, params: Record<string, string | undefined>) 
   if (path === "/admin/users") return <AdminUsersPage />;
   if (path === "/admin/rooms") return <AdminRoomsPage />;
   if (path === "/admin/schedule") return <AdminSchedulePage />;
+  if (path === "/admin/periods") return <AdminPeriodsPage />;
+
   if (path === "/admin/stats") return <AdminStatsPage />;
   return <TodayPage />;
 }

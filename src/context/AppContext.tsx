@@ -49,6 +49,9 @@ interface AppState {
   updateRoom: (roomId: string, patch: Partial<Room>) => void;
   addRoom: (room: Room) => void;
   removeRoom: (roomId: string) => void;
+  upsertPeriod: (period: Period) => Promise<void>;
+  removePeriod: (periodId: string) => Promise<void>;
+
 
   getSlots: (weekStart: string) => Slot[];
   updateSlot: (weekStart: string, slotId: string, patch: Partial<Slot>) => void;
@@ -528,6 +531,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     supabase.from("rooms").delete().eq("id", roomId).then(() => void 0);
   }, []);
 
+  const upsertPeriod = useCallback(async (period: Period) => {
+    const row = {
+      id: period.id,
+      order_no: period.order,
+      label: period.label,
+      start_time: period.startTime,
+      end_time: period.endTime,
+    };
+    const { error } = await supabase.from("periods").upsert(row as never, { onConflict: "id" });
+    if (error) throw error;
+    setPeriods((prev) => {
+      const exists = prev.some((p) => p.id === period.id);
+      const next = exists ? prev.map((p) => (p.id === period.id ? period : p)) : [...prev, period];
+      return next.slice().sort((a, b) => a.order - b.order);
+    });
+  }, []);
+
+  const removePeriod = useCallback(async (periodId: string) => {
+    const { error } = await supabase.from("periods").delete().eq("id", periodId);
+    if (error) throw error;
+    setPeriods((prev) => prev.filter((p) => p.id !== periodId));
+  }, []);
+
+
   const updateUser = useCallback((id: string, patch: Partial<User>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
     if (patch.role) {
@@ -579,6 +606,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateRoom,
     addRoom,
     removeRoom,
+    upsertPeriod,
+    removePeriod,
+
     getSlots,
     updateSlot,
     clearSlotOverride,
