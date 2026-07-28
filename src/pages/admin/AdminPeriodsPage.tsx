@@ -137,9 +137,10 @@ export function AdminPeriodsPage() {
         title="교시 관리"
         description="1교시부터 몇 교시까지, 각 교시의 시작/종료 시간을 학교 시정표에 맞춰 커스터마이즈합니다."
         actions={
-          <Button variant="secondary" onClick={addRow} icon={<Plus size={16} />}>
-            교시 추가
+          <Button variant="outline" onClick={addRow}>
+            <Plus size={16} /> 교시 추가
           </Button>
+
         }
       />
 
