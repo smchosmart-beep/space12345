@@ -294,6 +294,22 @@ export function AdminRoomsPage() {
           </div>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={deleteTarget ? `${deleteTarget.name} 삭제` : '공간 삭제'}
+        description="이 공간의 예약·이슈 기록도 함께 삭제되고, 시간표에서는 연결이 해제됩니다. 되돌릴 수 없어요."
+        confirmLabel="삭제"
+        danger
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return
+          const name = deleteTarget.name
+          removeRoom(deleteTarget.id)
+          toast(`${name} 공간을 삭제했어요.`)
+          setDeleteTarget(null)
+        }}
+      />
     </>
   )
 }
