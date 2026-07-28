@@ -29,11 +29,12 @@ const BLANK: Room = {
 }
 
 export function AdminRoomsPage() {
-  const { rooms, updateRoom, addRoom, users, bootLoading } = useApp()
+  const { rooms, updateRoom, addRoom, removeRoom, users, bootLoading } = useApp()
   const toast = useToast()
   const [editing, setEditing] = useState<Room | null>(null)
   const [draft, setDraft] = useState<Room>(BLANK)
   const [newItem, setNewItem] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<Room | null>(null)
 
   useEffect(() => {
     if (editing) setDraft(editing)
