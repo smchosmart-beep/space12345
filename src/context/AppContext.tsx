@@ -606,6 +606,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateRoom,
     addRoom,
     removeRoom,
+    upsertPeriod,
+    removePeriod,
+
     getSlots,
     updateSlot,
     clearSlotOverride,
