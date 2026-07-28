@@ -35,7 +35,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/manage/reports', label: '이슈 리포트', icon: <Wrench size={18} />, roles: ['roomManager', 'admin'], group: '관리' },
   { to: '/admin/users', label: '사용자 관리', icon: <Users size={18} />, roles: ['admin'], group: '관리' },
   { to: '/admin/rooms', label: '공간 관리', icon: <Building2 size={18} />, roles: ['admin'], group: '관리' },
+  { to: '/admin/periods', label: '교시 관리', icon: <Clock size={18} />, roles: ['admin'], group: '관리' },
   { to: '/admin/schedule', label: '고정 시간표 현황', icon: <CalendarCog size={18} />, roles: ['admin'], group: '관리' },
+
   { to: '/admin/stats', label: '통계', icon: <BarChart3 size={18} />, roles: ['admin'], group: '관리' },
 ]
 
