@@ -250,7 +250,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const user = await loadCurrentUser(data.user.id);
     setCurrentUser(user);
     if (!user) return;
-    const isVerified = Boolean(user.verifiedAt) || (user.roles ?? []).includes("admin");
+    const isVerified = Boolean(user.verifiedAt) || user.role === "admin";
     setAuthStatus(isVerified ? "verified" : "unverified");
     if (isVerified) {
       await loadAllData(user);
