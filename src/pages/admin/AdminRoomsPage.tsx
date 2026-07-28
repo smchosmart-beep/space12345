@@ -88,9 +88,18 @@ export function AdminRoomsPage() {
       key: 'action',
       header: '',
       render: (r) => (
-        <Button variant="ghost" onClick={() => setEditing(r)}>
-          수정
-        </Button>
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" onClick={() => setEditing(r)}>
+            수정
+          </Button>
+          <button
+            onClick={() => setDeleteTarget(r)}
+            className="rounded-full p-2 text-ink-400 transition-colors duration-200 hover:bg-rose-50 hover:text-rose-600"
+            aria-label={`${r.name} 삭제`}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       ),
     },
   ]
