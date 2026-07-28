@@ -1,100 +1,84 @@
-import { useEffect, useState } from 'react'
-import { ShieldCheck } from 'lucide-react'
-import { useApp } from '@/context/AppContext'
-import { Button } from '@/components/ui/primitives'
-import { useToast } from '@/components/ui/overlay'
+import { useEffect, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { Button } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/overlay";
+import { useServerFn } from "@tanstack/react-start";
+import { verifySchoolCode } from "@/lib/school.functions";
 
 export function VerifyPage() {
-  const { currentUser, verifyCode, signOut, schoolCode } = useApp()
-  const toast = useToast()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [fails, setFails] = useState(0)
-  const [cooldown, setCooldown] = useState(0)
+  const { currentUser, signOut, refreshCurrentUser } = useApp();
+  const toast = useToast();
+  const verifyFn = useServerFn(verifySchoolCode);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [fails, setFails] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    if (cooldown <= 0) return
-    const t = setInterval(() => setCooldown((c) => c - 1), 1000)
-    return () => clearInterval(t)
-  }, [cooldown])
+    if (cooldown <= 0) return;
+    const t = setInterval(() => setCooldown((c) => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
 
-  const submit = () => {
-    if (cooldown > 0) return
-    setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
-      if (verifyCode(code)) {
-        toast('인증이 완료되었어요. 반갑습니다!')
-        return
-      }
-      const next = fails + 1
-      setFails(next)
-      if (next >= 3) {
-        setCooldown(30)
-        setFails(0)
-        setError('3회 연속 실패했어요. 30초 후 다시 시도할 수 있습니다.')
+  const submit = async () => {
+    if (cooldown > 0) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await verifyFn({ data: { code } });
+      if (res.ok) {
+        toast("인증이 완료되었어요. 반가워요!");
+        await refreshCurrentUser();
       } else {
-        setError('인증 코드가 올바르지 않아요. 교무실에서 받은 코드를 확인해 주세요.')
+        const nextFails = fails + 1;
+        setFails(nextFails);
+        setError("코드가 일치하지 않아요.");
+        if (nextFails >= 3) {
+          setCooldown(30);
+          toast("여러 번 실패했어요. 30초 후 다시 시도해 주세요.");
+        }
       }
-    }, 500)
-  }
+    } catch (e) {
+      setError("인증 중 오류가 발생했어요.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-      <div className="w-full max-w-sm">
-        <div className="surface p-8">
-          <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
+    <div className="min-h-screen w-full grid place-items-center bg-canvas-50 px-6">
+      <div className="w-full max-w-sm rounded-3xl bg-white shadow-md border border-canvas-200 p-8">
+        <div className="text-center mb-6">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-brand-100 grid place-items-center text-brand-700 mb-3">
             <ShieldCheck size={24} />
-          </span>
-          <h1 className="text-center text-xl font-bold text-ink-900">교직원 인증</h1>
-          <p className="mt-2 text-center text-sm leading-relaxed text-ink-500">
-            최초 1회만 인증하면 됩니다.
-            <br />
-            교무실에서 공유한 학교 인증 코드를 입력해 주세요.
+          </div>
+          <h1 className="text-lg font-bold text-ink-900">학교 인증 코드</h1>
+          <p className="text-sm text-ink-500 mt-1">
+            {currentUser?.name} 선생님, 학교에서 안내받은 6자리 코드를 입력해 주세요.
           </p>
-
-          <div className="mt-6 rounded-2xl bg-ink-100/60 px-4 py-3 text-center">
-            <p className="text-xs text-ink-400">로그인된 계정</p>
-            <p className="mt-0.5 text-sm font-semibold text-ink-700">{currentUser?.email}</p>
-          </div>
-
-          <div className="mt-5">
-            <input
-              className="field text-center text-lg font-bold tracking-[0.3em]"
-              placeholder="ABC123"
-              maxLength={6}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase())
-                setError('')
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-              autoFocus
-            />
-            {error && <p className="mt-2 text-xs leading-relaxed text-rose-600">{error}</p>}
-          </div>
-
-          <Button
-            className="mt-4 w-full py-3.5"
-            onClick={submit}
-            disabled={code.length < 4 || loading || cooldown > 0}
-          >
-            {loading ? '확인 중…' : cooldown > 0 ? `${cooldown}초 후 재시도` : '인증하기'}
-          </Button>
-
-          <button
-            onClick={signOut}
-            className="mt-5 w-full text-center text-xs font-semibold text-ink-400 transition-colors duration-200 hover:text-ink-700"
-          >
-            다른 계정으로 로그인
-          </button>
         </div>
-
-        <p className="mt-4 text-center text-[11px] text-ink-400">
-          데모 코드: <span className="font-bold text-ink-500">{schoolCode}</span>
-        </p>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          className="w-full rounded-xl border border-canvas-300 px-4 py-3 text-center font-mono text-lg tracking-widest focus:outline-none focus:border-brand-500"
+          placeholder="ABC123"
+          maxLength={16}
+          disabled={loading || cooldown > 0}
+        />
+        {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+        {cooldown > 0 && <p className="text-sm text-ink-500 mt-2">{cooldown}초 후 다시 시도할 수 있어요.</p>}
+        <Button onClick={submit} disabled={loading || cooldown > 0 || !code} className="w-full mt-4">
+          {loading ? "확인 중..." : "인증하기"}
+        </Button>
+        <button
+          onClick={signOut}
+          className="w-full text-sm text-ink-500 hover:text-ink-700 mt-4"
+        >
+          다른 계정으로 로그인
+        </button>
       </div>
     </div>
-  )
+  );
 }
