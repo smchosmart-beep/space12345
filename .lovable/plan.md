@@ -1,21 +1,32 @@
-# 관리자 자동 학교인증 처리
+# 브랜드 색상 토큰 이식 (클로드 디자인 복원)
 
-## 현상
-`smchosmart@gmail.com`은 이미 `admin` 역할까지 정상 부여됐지만(`user_roles`에 `teacher, admin` 존재), `profiles.verified_at`이 `null`이라 프론트의 `authStatus`가 `"unverified"`로 판정되어 학교 코드 입력 페이지에 갇힘.
+## 원인
+클로드 프론트엔드는 Tailwind v3 config의 `brand`(그린 스케일), `canvas`(오프화이트), `ink`(뉴트럴) 3개 커스텀 팔레트와 `Pretendard` 폰트에 의존한다. 현재 프로젝트의 `src/styles.css`에는 이 토큰들이 하나도 등록되어 있지 않다(파일 21–98행에 기본 shadcn 팔레트만 존재). Tailwind v4는 등록되지 않은 색상 유틸리티를 조용히 무시하므로, 컴포넌트가 사용하는 다음 25종 클래스가 전부 무효화되어 있다:
 
-원인: 기존 계획은 "부트스트랩 관리자 이메일 → admin 역할 자동 부여"까지만 다뤘고, 학교 코드 인증 우회는 명시하지 않아 `handle_new_user` 트리거와 프론트 어디에도 admin 예외가 없음.
+`bg-brand-{50,100,500,600}`, `text-brand-{500..900}`, `border-brand-500`, `ring-brand-400`, `bg-canvas-{50,100}`, `border-canvas-{200,300}`, `bg-ink-{100,200,900}`, `text-ink-{300..900}`, `border-ink-100`.
 
-## 수정 방침
-관리자는 정의상 학교 코드 검증 대상이 아니므로 항상 인증된 것으로 취급. 두 계층에서 모두 방어:
+그 결과 관리자 페이지 스크린샷에서 관찰되는 모든 시각 차이가 나온다: 사이드바 활성 항목의 초록 배경, 알림 배지의 초록/카운트, 토글 스위치의 초록 채움과 손잡이, 승인제/선착순 배지 색, 프로필 아바타의 초록 배경, "공간 추가" 버튼(코드에는 존재하지만 `bg-brand-500 text-white`가 무효화되어 안 보임 → `AdminRoomsPage.tsx:121`), 좌측 네비게이션 라벨의 이온계 대비까지 모두 브랜드 토큰이 없기 때문이다. 이는 라우팅/데이터가 아니라 스타일 토큰 미이식 단일 원인이다. `.lovable/plan.md`의 3단계에서 계획했으나 실제 반영되지 않았다.
 
-1. **DB 마이그레이션 (즉시 복구 + 재발 방지)**
-   - 기존 admin 사용자 백필: `UPDATE public.profiles SET verified_at = now() WHERE verified_at IS NULL AND id IN (SELECT user_id FROM public.user_roles WHERE role = 'admin');`
-   - `handle_new_user` 트리거 갱신: 부트스트랩 이메일로 admin 역할을 넣는 분기에서 동일 트랜잭션 내에 `profiles.verified_at := now()`도 함께 설정.
-   - 향후 관리자 승격 시 자동 인증되도록 `user_roles` INSERT 트리거 추가: `role = 'admin'` 행이 들어오면 해당 사용자의 `profiles.verified_at`이 null이면 `now()`로 채움.
+부수 원인 하나: 폰트도 `Pretendard`가 지정되어 있지 않아 브라우저 기본 산세리프로 렌더된다. 스크린샷의 자간·행간 이질감의 상당 부분이 여기서 온다.
 
-2. **프론트 가드 (안전망)**
-   - `src/context/AppContext.tsx`의 인증 상태 계산부에서 `user.verifiedAt || user.roles.includes('admin')` 를 verified 조건으로 사용해, 혹시 DB가 어긋난 상태여도 관리자는 곧바로 앱에 진입.
+## 해결
 
-## 검증
-- 마이그레이션 적용 후 `smchosmart@gmail.com` 재로그인(또는 페이지 새로고침)으로 학교 코드 화면을 건너뛰고 오늘 페이지가 뜨는지 확인.
-- 새 관리자 계정을 하나 임시로 승격시켰다가 되돌려 트리거 동작만 SQL로 확인.
+1. **`src/styles.css`에 팔레트 등록** — 원본 `tailwind.config.js`의 정확한 값을 그대로 옮긴다.
+   - `brand-50 … brand-900`: 원본 이머럴드 9단계(`#ECFDF5 … #064E3B`).
+   - `ink-100/200/300/400/500/600/700/900`: 원본에 없는 300·600은 인접 값(#CBD5E1, #475569)로 보간. 코드가 실제 참조하는 8단계만 정의.
+   - `canvas-50/100/200/300`: 원본 단일 `#F8FAFC`를 기준으로 50=#F8FAFC, 100=#F1F5F9, 200=#E2E8F0, 300=#CBD5E1. 코드에서 참조하는 4단계만 정의.
+   - v4 방식: `@theme` 블록에 `--color-brand-500: #10B981` 등으로 등록하면 `bg-brand-500` 등이 자동 생성된다. `:root` 별도 변수 선언 없이 `@theme` 내부에만 두어도 되지만, 다크 모드/재사용 대비 `:root`에 원시값을 두고 `@theme`은 `var(--brand-500)`로 참조한다.
+
+2. **Pretendard 폰트 로드** — `src/routes/__root.tsx`의 `head().links`에 Pretendard CDN 스타일시트 링크 추가하고, `styles.css`의 `body` 폰트 스택을 `Pretendard Variable, Pretendard, system-ui, sans-serif`로 설정. 지식카드 규칙에 따라 원격 CSS를 `styles.css`에 `@import`하지 않고 `<link>`로 등록.
+
+3. **검증** — 개발서버 새로고침 후 관리자 → 공간 관리로 이동해 스크린샷과 대조:
+   - 좌측 nav "공간 관리" 항목이 초록 배경 활성 상태로 표시되는지
+   - 우상단 알림 배지 카운트/아바타 원이 초록톤인지
+   - 표의 승인제/선착순 배지, 토글 스위치가 초록으로 채워지는지
+   - "+ 공간 추가" 초록 버튼이 우상단에 보이는지
+   가시적으로 차이가 남아 있으면 해당 컴포넌트의 클래스만 개별 점검(이 계획은 토큰 이식 하나로 대부분 해결되는 것이 목표).
+
+## 하지 않는 것
+- 컴포넌트 마크업/구조 수정: 코드는 이미 클로드 원본과 동일하므로 건드리지 않는다.
+- shadcn 기본 팔레트 삭제: `primary/secondary/…`는 shadcn 컴포넌트가 참조하므로 그대로 유지하고, 팀 팔레트만 추가한다.
+- 라우팅·데이터·인증 로직 변경.
