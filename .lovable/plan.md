@@ -1,23 +1,34 @@
-## 공간 삭제 기능 추가
+## 목표
+관리자가 교시(1교시 09:00–09:40 등)의 라벨과 시작/종료 시간을 커스터마이징할 수 있도록 한다. 기존 `periods` 테이블을 그대로 활용하고, 관리자 페이지에 편집 UI를 추가한다.
 
-### 배경
-- 공간관리(AdminRoomsPage)에서 공간을 추가·수정·활성화만 가능하고, **삭제 기능이 없음**.
-- DB 상 `rooms` 를 참조하는 모든 FK는 `ON DELETE CASCADE` 또는 `SET NULL` 이므로 삭제 시 예약/이슈/담당자 매핑/시간표 참조가 자동 정리됨.
+## 변경 사항
 
-### 변경 사항
+### 1) 관리자 페이지 신규: `/admin/periods` (교시 관리)
+`src/pages/admin/AdminPeriodsPage.tsx` 신규 작성. 표 형태로 모든 교시를 편집:
+- 컬럼: 순서(order_no), 라벨(예: "1교시"), 시작시간(HH:mm), 종료시간(HH:mm)
+- 각 행마다 저장/삭제 버튼, 하단에 "교시 추가" 버튼
+- 저장 시 유효성 검사: 시작 < 종료, 라벨 필수, 순서 중복 금지
+- 기본 프리셋(1~7교시 40분) 되돌리기 버튼 제공
 
-1. `src/context/AppContext.tsx`
-   - `AppContextValue` 에 `removeRoom(roomId: string): void` 추가.
-   - 구현: 로컬 상태에서 해당 room + 관련 예약/이슈/시간표참조를 제거하고, `supabase.from("rooms").delete().eq("id", roomId)` 호출.
-   - `value` 객체에 노출.
+### 2) AppContext에 뮤테이션 추가
+`src/context/AppContext.tsx`:
+- `upsertPeriod(p: Period)` — id 있으면 update, 없으면 insert
+- `removePeriod(id: string)` — DB delete + 로컬 필터
+- `resetPeriodsToDefault()` — 기본 프리셋으로 replace
+- 실행 후 로컬 `periods` state 갱신 및 실시간 반영
 
-2. `src/pages/admin/AdminRoomsPage.tsx`
-   - 컬럼 `action` 에 "삭제" 버튼 추가 (수정 옆, `variant="ghost"` + 빨간 텍스트).
-   - 클릭 시 `ConfirmDialog` 로 "○○ 공간을 삭제하시겠어요? 예약·시간표·이슈 기록도 함께 삭제됩니다." 확인.
-   - 확인 시 `removeRoom(r.id)` 호출 후 토스트 "○○ 공간을 삭제했어요.".
-   - 편집 다이얼로그 하단(기존 공간 편집 시)에도 "이 공간 삭제" 링크형 버튼을 두어 편집 중에도 삭제 가능.
+### 3) 라우팅 및 네비게이션
+- `src/routes/$.tsx`의 라우트 리졸버에 `/admin/periods` 추가
+- 관리자 사이드바 메뉴(어드민 네비 정의 위치)에 "교시 관리" 항목 추가
 
-### 안전장치
-- RLS: `rooms_admin_write` 정책(admin ALL)으로 이미 관리자만 삭제 가능.
-- 실수 방지: 반드시 ConfirmDialog 를 거치며, 삭제되는 부수 데이터(예약/이슈/시간표 링크 해제)를 문구로 명시.
-- 참조 정리는 DB CASCADE 로 원자적 처리되므로 실시간 구독으로 다른 화면(오늘/내 예약 등)도 자동 갱신됨.
+### 4) 백엔드
+`periods` 테이블·RLS는 이미 있음(관리자 전체 쓰기, 인증 사용자 조회). 별도 마이그레이션 불필요.
+- 다만 `reservations.period_ids`가 교시 id를 참조하므로, 사용 중인 교시 삭제 시 프론트에서 경고 및 차단(참조 검사 후 안내). 라벨/시간 수정은 안전.
+
+### 5) 표시 반영
+`periods`는 이미 `TodayPage`, `RoomTimetablePage`, `MySchedulePage`, `AdminSchedulePage`, `CalendarView` 등에서 컨텍스트 값을 그대로 사용하므로 저장 즉시 전 화면에 반영됨. 추가 수정 불필요.
+
+## 기술 참고
+- Period 타입: `{ id, orderNo, label, startTime, endTime }`
+- DB 스키마 그대로(`periods.id text PK`) — 신규 생성 시 `p{orderNo}` 형태로 id 자동 부여
+- 관리자 권한은 `has_role(auth.uid(),'admin')` RLS로 이미 강제됨
