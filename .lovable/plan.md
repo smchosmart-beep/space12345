@@ -1,34 +1,38 @@
 ## 목표
-관리자가 교시(1교시 09:00–09:40 등)의 라벨과 시작/종료 시간을 커스터마이징할 수 있도록 한다. 기존 `periods` 테이블을 그대로 활용하고, 관리자 페이지에 편집 UI를 추가한다.
+SECURITY DEFINER 함수들의 EXECUTE 권한을 최소화하여 Supabase 린터 경고(0028, 0029) 두 건을 해소한다. 프론트엔드 코드 변경 없음.
 
-## 변경 사항
+## 사전 검토 결과 (안전 확인)
+- `notify`: 트리거에서만 호출 → REVOKE 안전
+- `get_usage_stats`: 현재 프론트에서 미사용(AdminStatsPage는 reservations 직접 집계) → 무영향
+- `has_role`: `school.functions.ts` RPC + RLS 정책 사용, 둘 다 authenticated → authenticated 유지
+- `is_room_manager`: RLS 정책 내부 전용, authenticated 세션에서 평가 → authenticated 유지
+- 트리거 함수들: 자동 발화, EXECUTE 권한 무관 → REVOKE 안전
+- 서버 비용 영향 없음, 다른 기능 영향 없음
 
-### 1) 관리자 페이지 신규: `/admin/periods` (교시 관리)
-`src/pages/admin/AdminPeriodsPage.tsx` 신규 작성. 표 형태로 모든 교시를 편집:
-- 컬럼: 순서(order_no), 라벨(예: "1교시"), 시작시간(HH:mm), 종료시간(HH:mm)
-- 각 행마다 저장/삭제 버튼, 하단에 "교시 추가" 버튼
-- 저장 시 유효성 검사: 시작 < 종료, 라벨 필수, 순서 중복 금지
-- 기본 프리셋(1~7교시 40분) 되돌리기 버튼 제공
+## 작업 (단일 마이그레이션)
 
-### 2) AppContext에 뮤테이션 추가
-`src/context/AppContext.tsx`:
-- `upsertPeriod(p: Period)` — id 있으면 update, 없으면 insert
-- `removePeriod(id: string)` — DB delete + 로컬 필터
-- `resetPeriodsToDefault()` — 기본 프리셋으로 replace
-- 실행 후 로컬 `periods` state 갱신 및 실시간 반영
+1. **`notify(uuid, text, text, text, text)`** — 알림 스팸/피싱 방지
+   - `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`
+   - 트리거는 SECURITY DEFINER로 계속 정상 발화
 
-### 3) 라우팅 및 네비게이션
-- `src/routes/$.tsx`의 라우트 리졸버에 `/admin/periods` 추가
-- 관리자 사이드바 메뉴(어드민 네비 정의 위치)에 "교시 관리" 항목 추가
+2. **`get_usage_stats(date, date)`** — 관리자 통계 보호
+   - `REVOKE EXECUTE ... FROM PUBLIC, anon`
+   - `authenticated`는 유지하되 함수 본문 시작에 admin 체크 추가:
+     ```sql
+     IF NOT public.has_role(auth.uid(), 'admin') THEN
+       RAISE EXCEPTION 'Forbidden';
+     END IF;
+     ```
 
-### 4) 백엔드
-`periods` 테이블·RLS는 이미 있음(관리자 전체 쓰기, 인증 사용자 조회). 별도 마이그레이션 불필요.
-- 다만 `reservations.period_ids`가 교시 id를 참조하므로, 사용 중인 교시 삭제 시 프론트에서 경고 및 차단(참조 검사 후 안내). 라벨/시간 수정은 안전.
+3. **트리거 전용 함수** — 외부 호출 차단
+   - 대상: `handle_new_user`, `on_reservation_decided`, `on_issue_created`, `auto_verify_admin`, `set_updated_at`
+   - `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`
 
-### 5) 표시 반영
-`periods`는 이미 `TodayPage`, `RoomTimetablePage`, `MySchedulePage`, `AdminSchedulePage`, `CalendarView` 등에서 컨텍스트 값을 그대로 사용하므로 저장 즉시 전 화면에 반영됨. 추가 수정 불필요.
+4. **`has_role`, `is_room_manager`** — anon만 차단
+   - `REVOKE EXECUTE ... FROM PUBLIC, anon`
+   - `authenticated`는 유지 (RLS 정책 및 school.functions.ts에서 사용)
 
-## 기술 참고
-- Period 타입: `{ id, orderNo, label, startTime, endTime }`
-- DB 스키마 그대로(`periods.id text PK`) — 신규 생성 시 `p{orderNo}` 형태로 id 자동 부여
-- 관리자 권한은 `has_role(auth.uid(),'admin')` RLS로 이미 강제됨
+## 검증
+- `supabase--linter` 재실행하여 두 경고 해소 확인
+- 로그인/신규 가입, 예약 승인·거절 알림, 이슈 리포트 알림 정상 동작 확인
+- 관리자 계정으로 학교 코드 재발급(`reissueSchoolCode` → `has_role` RPC) 정상 동작 확인
