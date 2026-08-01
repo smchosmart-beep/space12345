@@ -648,6 +648,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     upsertScheduleEntry,
     removeScheduleEntry,
     clearMySchedule,
+    assignScheduleEntriesRoom,
     users,
     updateUser,
     removeUser,
