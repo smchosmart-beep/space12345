@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarRange, DoorOpen, Eraser, Info, Trash2 } from 'lucide-react'
+import { AlertTriangle, CalendarRange, DoorOpen, Eraser, Info, Trash2 } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import { Button, EmptyState, PageHeader, Skeleton } from '@/components/ui/primitives'
 import { ConfirmDialog } from '@/components/dialogs'
