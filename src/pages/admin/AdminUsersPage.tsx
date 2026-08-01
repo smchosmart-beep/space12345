@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { KeyRound, Trash2, Upload, UserPlus, Users } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
-import { supabase } from '@/integrations/supabase/client'
+import { listUserContacts } from '@/lib/school.functions'
 
 import {
   Button,
