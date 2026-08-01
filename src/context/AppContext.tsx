@@ -255,7 +255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthStatus("anonymous");
       return;
     }
-    const user = await loadCurrentUser(data.user.id);
+    const user = await loadCurrentUser(data.user.id, data.user.email ?? "");
     setCurrentUser(user);
     if (!user) return;
     const isVerified = Boolean(user.verifiedAt) || user.role === "admin";
