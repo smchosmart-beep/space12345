@@ -88,6 +88,41 @@ interface AppState {
   bootLoading: boolean;
 }
 
+
+type RoomFixedSlotRow = {
+  entry_id: string;
+  room_id: string;
+  day_idx: number;
+  period_id: string;
+  label: string;
+};
+
+/**
+ * 내 시간표(본인/담당/관리자만 조회 가능한 원본)와 작성자 정보가 제거된
+ * 특별실 고정 슬롯 목록을 합친다. 원본에 없는 슬롯은 userId 를 비워 둔다.
+ */
+function mergeScheduleEntries(
+  ownRows: unknown[] | null,
+  fixedRows: unknown[] | null,
+): ScheduleEntry[] {
+  const own = (ownRows ?? []).map((s) => mapScheduleEntry(s as never));
+  const seen = new Set(own.map((e) => e.id));
+  const extras: ScheduleEntry[] = [];
+  for (const row of (fixedRows ?? []) as RoomFixedSlotRow[]) {
+    if (seen.has(row.entry_id)) continue;
+    extras.push({
+      id: row.entry_id,
+      userId: "",
+      dayIdx: row.day_idx,
+      periodId: row.period_id,
+      label: row.label,
+      kind: "class",
+      roomId: row.room_id,
+    });
+  }
+  return [...own, ...extras];
+}
+
 const AppContext = createContext<AppState | null>(null);
 
 const PROFILE_PUBLIC_COLS = "id, name, avatar_url, verified_at";
@@ -157,7 +192,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const loadAllData = useCallback(async (user: User) => {
-    const [roomsRes, periodsRes, mgrRes, issuesOpenRes, resRes, schedRes, notifRes, overridesRes, allUsers] =
+    const [roomsRes, periodsRes, mgrRes, issuesOpenRes, resRes, schedRes, fixedRes, notifRes, overridesRes, allUsers] =
       await Promise.all([
         supabase.from("rooms").select("*").order("name"),
         supabase.from("periods").select("*").order("order_no"),
@@ -165,6 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         supabase.from("issue_reports").select("room_id").eq("status", "open"),
         supabase.from("reservations").select("*").order("date", { ascending: false }).limit(500),
         supabase.from("schedule_entries").select("*"),
+        supabase.from("room_fixed_slots").select("*"),
         supabase.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
         supabase.from("slot_overrides").select("*"),
         loadAllUsers(),
@@ -226,7 +262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPeriods(periodsMapped);
     setRooms(roomsMapped);
     setReservations(reservationsMapped);
-    setScheduleEntries((schedRes.data ?? []).map((s) => mapScheduleEntry(s as never)));
+    setScheduleEntries(mergeScheduleEntries(schedRes.data as never[], fixedRes.data as never[]));
     setNotifications((notifRes.data ?? []).map((n) => mapNotification(n as never)));
     setSlotOverrides(overrides);
 
@@ -508,8 +544,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .in("id", ids);
     if (error) {
       // 실패 시 서버 상태로 재조회
-      const { data } = await supabase.from("schedule_entries").select("*");
-      if (data) setScheduleEntries((data as never[]).map((e) => mapScheduleEntry(e as never)));
+      const [own, fixed] = await Promise.all([
+        supabase.from("schedule_entries").select("*"),
+        supabase.from("room_fixed_slots").select("*"),
+      ]);
+      setScheduleEntries(mergeScheduleEntries(own.data as never[], fixed.data as never[]));
       return false;
     }
     setScheduleEntries((prev) =>

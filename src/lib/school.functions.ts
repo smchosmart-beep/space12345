@@ -35,9 +35,14 @@ export const verifySchoolCode = createServerFn({ method: "POST" })
 export const reissueSchoolCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const isAdmin = await context.supabase
-      .rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (isAdmin.error || !isAdmin.data) throw new Error("Forbidden");
+    const admin = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (admin.error || !admin.data) throw new Error("Forbidden");
+
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const value = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -45,3 +50,25 @@ export const reissueSchoolCode = createServerFn({ method: "POST" })
       .upsert({ key: "school_code", value, updated_at: new Date().toISOString() });
     return { code: value };
   });
+
+/** 관리자 전용: 사용자 이메일/최근 접속 목록 (일반 사용자는 컬럼 권한 없음) */
+export const listUserContacts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (admin.error || !admin.data) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("profiles")
+      .select("id, email, last_seen_at");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as { id: string; email: string; last_seen_at: string | null }[];
+  });
+
+
