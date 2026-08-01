@@ -16,6 +16,7 @@ export function MySchedulePage() {
     upsertScheduleEntry,
     removeScheduleEntry,
     clearMySchedule,
+    assignScheduleEntriesRoom,
     currentUser,
     periods,
     rooms,
@@ -28,6 +29,10 @@ export function MySchedulePage() {
   const [kind, setKind] = useState<ScheduleEntryKind>('class')
   const [roomId, setRoomId] = useState<string | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [assignRoomId, setAssignRoomId] = useState<string | null>(null)
+  const [assignSelected, setAssignSelected] = useState<string[]>([])
+  const [assignBusy, setAssignBusy] = useState(false)
 
   const mine = useMemo(
     () => scheduleEntries.filter((e) => e.userId === currentUser?.id),
@@ -42,13 +47,42 @@ export function MySchedulePage() {
 
   const myRooms = rooms.filter((r) => currentUser?.managedRoomIds.includes(r.id) && r.isActive)
   const isManager = myRooms.length > 0
+  const soleRoomId = myRooms.length === 1 ? myRooms[0].id : null
+
+  // 장소 미지정 내 수업
+  const unassigned = useMemo(
+    () => mine.filter((e) => e.kind === 'class' && !e.roomId),
+    [mine],
+  )
+
+  const periodLabel = (pid: string) => periods.find((p) => p.id === pid)?.label ?? pid
+
+  const openAssign = () => {
+    setAssignRoomId(myRooms[0]?.id ?? null)
+    setAssignSelected([])
+    setAssignOpen(true)
+  }
+
+  const runAssign = async () => {
+    if (!assignRoomId || assignSelected.length === 0) return
+    setAssignBusy(true)
+    const ok = await assignScheduleEntriesRoom(assignSelected, assignRoomId)
+    setAssignBusy(false)
+    setAssignOpen(false)
+    toast(
+      ok
+        ? `${assignSelected.length}칸을 ${rooms.find((r) => r.id === assignRoomId)?.name}(으)로 지정했어요.`
+        : '지정에 실패했어요. 잠시 후 다시 시도해 주세요.',
+    )
+  }
 
   const openCell = (dayIdx: number, periodId: string) => {
     const existing = index.get(`${dayIdx}_${periodId}`)
     setTarget({ dayIdx, periodId })
     setLabel(existing?.label ?? '')
     setKind(existing?.kind ?? 'class')
-    setRoomId(existing?.roomId ?? null)
+    // 담당 공간이 정확히 1개일 때만 새 칸의 기본 장소를 그 공간으로
+    setRoomId(existing ? (existing.roomId ?? null) : soleRoomId)
   }
 
   const save = () => {
