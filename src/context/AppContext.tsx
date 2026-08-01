@@ -90,24 +90,27 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null);
 
-async function loadCurrentUser(userId: string): Promise<User | null> {
+const PROFILE_PUBLIC_COLS = "id, name, avatar_url, verified_at";
+
+async function loadCurrentUser(userId: string, authEmail: string): Promise<User | null> {
   const [profileRes, rolesRes, managerRes] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select(PROFILE_PUBLIC_COLS).eq("id", userId).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", userId),
     supabase.from("room_managers").select("room_id").eq("user_id", userId),
   ]);
   if (!profileRes.data) return null;
   const roles: Role[] = (rolesRes.data ?? []).map((r) => dbRoleToUi(r.role as string));
   const managed = (managerRes.data ?? []).map((r) => r.room_id as string);
-  return mapProfileToUser(profileRes.data as never, roles, managed);
+  return mapProfileToUser({ ...(profileRes.data as object), email: authEmail } as never, roles, managed);
 }
 
 async function loadAllUsers(): Promise<User[]> {
   const [profiles, roles, managers] = await Promise.all([
-    supabase.from("profiles").select("*"),
+    supabase.from("profiles").select(PROFILE_PUBLIC_COLS),
     supabase.from("user_roles").select("user_id, role"),
     supabase.from("room_managers").select("user_id, room_id"),
   ]);
+
   const byUser: Record<string, { roles: Role[]; rooms: string[] }> = {};
   for (const r of roles.data ?? []) {
     const uid = r.user_id as string;
