@@ -1,37 +1,39 @@
 ## 목표
+로그인한 아무 교사나 전 교직원의 이메일·접속시각을 읽을 수 있는 문제를 막되, 화면에 필요한 **이름/아바타 표시**는 그대로 동작하게 한다.
 
-특별실 담당 교사(예: 컴퓨터실)의 고정 시간표가 일반 교사 화면의 회색 칸으로 표시되도록, `schedule_entries.room_id`가 비어 있는 문제를 UX 차원에서 해결한다. 완화책 4건을 반영한 수정본이다.
+## 1. 데이터베이스 변경 (마이그레이션 1건)
 
-## 원인 (확인됨)
+1. 공개용 뷰 `public.profiles_public` 생성 (`security_invoker = on`)
+   - 노출 컬럼: `id`, `name`, `avatar_url`, `verified_at`
+   - 제외 컬럼: `email`, `last_seen_at`, `created_at`, `updated_at`
+   - `GRANT SELECT ... TO authenticated`
+2. 뷰가 모든 행을 보여줄 수 있도록, 원본 테이블에 뷰 전용 최소 읽기 경로를 유지
+   - 기존 `profiles_select_all` 정책 삭제
+   - 새 정책 `profiles_select_self_or_admin`: 본인 행(`id = auth.uid()`) 또는 관리자(`has_role(auth.uid(),'admin')`)만 원본 테이블 SELECT 허용
+   - 뷰는 `security_invoker`라 위 정책의 제약을 받으므로, 이름 조회가 깨지지 않게 뷰 대상 별도 정책 `profiles_select_public_fields`를 함께 두거나, 뷰를 `security_invoker = off`(정의자 권한) + 안전 컬럼만 노출 방식으로 만든다. **후자를 채택**한다 — 뷰가 애초에 민감 컬럼을 포함하지 않으므로 정의자 권한으로도 유출 위험이 없다.
+3. `UPDATE` 정책(`profiles_update_self`)은 변경하지 않는다.
 
-`schedule_entries` 조회 결과, 컴퓨터실 담당 교사의 수업 행 `room_id`가 모두 null. 렌더링 로직(`AppContext.getSlots`, `TimetableGrid`)은 정상이며, 담당자가 칸 편집 시 장소를 매번 수동 지정해야 하는 구조라 데이터가 누락됨.
+결과: `profiles` 원본 = 본인 + 관리자만, `profiles_public` = 이름/아바타/인증여부만 전체 공개.
 
-## 변경 내용
+## 2. 프론트엔드 조회 경로 수정
 
-### 1. 새 일정 기본 장소 (완화 반영)
-- `MySchedulePage`의 칸 편집에서, **담당 공간이 정확히 1개인 사용자에 한해서만** 새 일정의 기본 장소를 해당 공간으로 미리 선택.
-- 담당 공간이 2개 이상이면 기존처럼 '내 교실' 유지(잘못된 방을 자동 선택하지 않음).
-- 저장 시 "이 시간은 OO실이 다른 교사에게 잠깁니다" 안내 문구를 편집 패널에 상시 표기.
+- `src/context/AppContext.tsx`
+  - `loadAllUsers()`: `from("profiles").select("*")` → `from("profiles_public").select("id,name,avatar_url,verified_at")`
+  - 매퍼가 `email`을 요구하므로, 목록용 사용자에는 `email: ""`을 채우고 실제 이메일은 관리자 화면에서만 채운다.
+  - `loadCurrentUser()`: 그대로 `profiles` 원본 사용(본인 행이므로 허용).
+- `src/lib/db-mappers.ts`
+  - `mapProfileToUser`가 `email` 없는 행도 받도록 `email`을 선택적으로 처리(`p.email ?? ""`).
+- `src/pages/admin/AdminUsersPage.tsx`
+  - 화면 마운트 시 관리자 권한으로 `profiles`에서 `id,email,last_seen_at`을 별도 조회해 목록에 병합. 관리자가 아니면 이메일 칸은 표시하지 않는다.
+- `src/components/layout/AppShell.tsx`
+  - 본인 이메일 표시는 `currentUser.email`(본인 행 조회) 유지 — 변경 없음.
 
-### 2. 일괄 지정 — 전체가 아닌 선택 방식 (완화 반영)
-- "내 수업 전체를 담당 공간으로 지정" 버튼을 **체크박스 선택형 다이얼로그**로 대체.
-- 다이얼로그에는 `room_id`가 비어 있는 내 수업만 목록으로 표시(요일·교시·라벨). 기본값은 모두 선택 해제 상태, 사용자가 필요한 항목만 체크.
-- 방과후·업무 등 실제로 특별실을 쓰지 않는 일정은 체크하지 않으면 그대로 유지.
+## 3. 검증
 
-### 3. 배치 업데이트 (완화 반영)
-- 선택 항목을 개별 요청으로 보내지 않고, id 배열 기반 단일 `update ... in ('id', [...])` 한 번으로 처리.
-- 성공 후 관련 쿼리 1회 무효화. 실패 시 전체 롤백 없이 오류 토스트만 표시하고 목록 재조회.
-
-### 4. 실시간 구독 범위 유지 (완화 반영)
-- 이번 변경으로 새 실시간 채널을 추가하지 않는다. 기존 페이지 단위 구독(방 ID 필터)만 사용하여 메시지 과금 증가를 방지.
-- 일괄 지정 직후에는 로컬 캐시 무효화로 갱신하고, 실시간 이벤트에 의존하지 않음.
-
-### 5. 안내 강화
-- `MySchedulePage` 상단에, 담당 공간이 있는 사용자에게만 "장소 미지정 수업 N건 — 다른 교사 화면에 잠금 표시되지 않습니다" 배너 + 위 다이얼로그 열기 버튼 노출.
-- 미지정 0건이면 배너 숨김.
+- 관리자 계정: 사용자 관리 화면에 이메일이 정상 표시되는지 확인.
+- 일반 교사 시점: 예약자 이름·담당자 이름·시간표 이름이 모두 정상 표시되고, `profiles`에서 타인 이메일 조회가 차단되는지 쿼리로 확인.
+- Supabase 린터 재실행 후 해당 finding을 `mark_as_fixed` 처리.
 
 ## 기술 메모
 
-- DB 스키마·RLS·마이그레이션 변경 없음. `schedule_entries`의 기존 self-update 정책으로 충분.
-- 수정 파일: `src/pages/MySchedulePage.tsx`(UI/배너/다이얼로그), `src/context/AppContext.tsx`(배치 업데이트 함수 추가).
-- 회귀 확인: 일반 교사(담당 공간 없음) 화면에는 배너·기본값 변경이 노출되지 않아야 함.
+`security_invoker=off` 뷰는 정의자 권한으로 동작하므로 RLS를 우회한다. 이 뷰는 민감 컬럼을 물리적으로 포함하지 않으며 `authenticated`에게만 GRANT하므로, 노출 범위는 "로그인 사용자에게 이름/아바타 공개"로 한정된다. `anon`에는 어떤 권한도 부여하지 않는다.

@@ -445,6 +445,14 @@ export type Database = {
       }
     }
     Functions: {
+      admin_list_user_contacts: {
+        Args: never
+        Returns: {
+          email: string
+          id: string
+          last_seen_at: string
+        }[]
+      }
       get_usage_stats: {
         Args: { _from: string; _to: string }
         Returns: {

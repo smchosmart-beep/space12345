@@ -14,11 +14,12 @@ import type {
 export type ProfileRow = {
   id: string;
   name: string;
-  email: string;
+  email?: string | null;
   avatar_url: string | null;
   verified_at: string | null;
-  last_seen_at: string | null;
+  last_seen_at?: string | null;
 };
+
 
 export type RoomRow = {
   id: string;
@@ -124,7 +125,7 @@ export function mapProfileToUser(
   return {
     id: p.id,
     name: p.name,
-    email: p.email,
+    email: p.email ?? "",
     avatarUrl: p.avatar_url ?? undefined,
     role: highest,
     managedRoomIds,

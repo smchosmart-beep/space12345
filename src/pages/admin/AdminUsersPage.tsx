@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { KeyRound, Trash2, Upload, UserPlus, Users } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
+import { supabase } from '@/integrations/supabase/client'
+
 import {
   Button,
   DataTable,
@@ -35,6 +37,35 @@ export function AdminUsersPage() {
   const [reissueOpen, setReissueOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
   const [form, setForm] = useState({ name: '', email: '' })
+  const [contacts, setContacts] = useState<Record<string, { email: string; lastSeenAt?: string }>>({})
+
+  // 이메일/최근 접속은 관리자 전용 경로로만 조회 (일반 조회에서는 컬럼 차단됨)
+  useEffect(() => {
+    let alive = true
+    supabase.rpc('admin_list_user_contacts').then(({ data }) => {
+      if (!alive || !data) return
+      const map: Record<string, { email: string; lastSeenAt?: string }> = {}
+      for (const row of data as { id: string; email: string; last_seen_at: string | null }[]) {
+        map[row.id] = { email: row.email, lastSeenAt: row.last_seen_at ?? undefined }
+      }
+      setContacts(map)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const rows = useMemo(
+    () =>
+      users.map((u) => ({
+        ...u,
+        email: contacts[u.id]?.email ?? u.email,
+        lastSeenAt: contacts[u.id]?.lastSeenAt ?? u.lastSeenAt,
+      })),
+    [users, contacts],
+  )
+
+
 
   const columns: Column<User>[] = [
     {
@@ -164,7 +195,7 @@ export function AdminUsersPage() {
       ) : (
         <DataTable
           columns={columns}
-          rows={users}
+          rows={rows}
           emptyState={
             <EmptyState
               icon={<Users size={28} />}
