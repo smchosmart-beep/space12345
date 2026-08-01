@@ -423,27 +423,6 @@ export type Database = {
       }
     }
     Views: {
-      profiles_public: {
-        Row: {
-          avatar_url: string | null
-          id: string | null
-          name: string | null
-          verified_at: string | null
-        }
-        Insert: {
-          avatar_url?: string | null
-          id?: string | null
-          name?: string | null
-          verified_at?: string | null
-        }
-        Update: {
-          avatar_url?: string | null
-          id?: string | null
-          name?: string | null
-          verified_at?: string | null
-        }
-        Relationships: []
-      }
       reservations_public: {
         Row: {
           date: string | null
@@ -466,6 +445,14 @@ export type Database = {
       }
     }
     Functions: {
+      admin_list_user_contacts: {
+        Args: never
+        Returns: {
+          email: string
+          id: string
+          last_seen_at: string
+        }[]
+      }
       get_usage_stats: {
         Args: { _from: string; _to: string }
         Returns: {
