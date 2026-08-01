@@ -195,7 +195,7 @@ export function AdminUsersPage() {
       ) : (
         <DataTable
           columns={columns}
-          rows={users}
+          rows={rows}
           emptyState={
             <EmptyState
               icon={<Users size={28} />}
