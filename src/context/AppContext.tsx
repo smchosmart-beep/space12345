@@ -76,6 +76,7 @@ interface AppState {
   upsertScheduleEntry: (entry: ScheduleEntry) => void;
   removeScheduleEntry: (id: string) => void;
   clearMySchedule: (userId: string) => void;
+  assignScheduleEntriesRoom: (ids: string[], roomId: string) => Promise<boolean>;
 
   users: User[];
   updateUser: (id: string, patch: Partial<User>) => void;
@@ -493,6 +494,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearMySchedule = useCallback((userId: string) => {
     setScheduleEntries((prev) => prev.filter((e) => e.userId !== userId));
     supabase.from("schedule_entries").delete().eq("user_id", userId).then(() => void 0);
+  }, []);
+
+  // 선택한 여러 시간표 칸의 장소를 한 번의 요청으로 일괄 지정
+  const assignScheduleEntriesRoom = useCallback(async (ids: string[], roomId: string) => {
+    if (!ids.length) return true;
+    const { error } = await supabase
+      .from("schedule_entries")
+      .update({ room_id: roomId } as never)
+      .in("id", ids);
+    if (error) {
+      // 실패 시 서버 상태로 재조회
+      const { data } = await supabase.from("schedule_entries").select("*");
+      if (data) setScheduleEntries((data as never[]).map((e) => mapScheduleEntry(e as never)));
+      return false;
+    }
+    setScheduleEntries((prev) =>
+      prev.map((e) => (ids.includes(e.id) ? { ...e, roomId } : e)),
+    );
+    return true;
   }, []);
 
   const updateRoom = useCallback((roomId: string, patch: Partial<Room>) => {
