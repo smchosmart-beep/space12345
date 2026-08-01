@@ -366,7 +366,82 @@ export function MySchedulePage() {
           toast('시간표를 비웠어요.')
         }}
       />
+
+      <Dialog
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title="특별실 수업 골라서 지정"
+        description="체크한 수업만 담당 공간의 고정 시간표로 잠깁니다. 방과후·업무 등은 체크하지 마세요."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAssignOpen(false)}>
+              취소
+            </Button>
+            <Button
+              onClick={runAssign}
+              disabled={assignBusy || !assignRoomId || assignSelected.length === 0}
+            >
+              {assignSelected.length}칸 지정
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {myRooms.length > 1 && (
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-ink-700">지정할 공간</label>
+              <div className="flex flex-wrap gap-2">
+                {myRooms.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => setAssignRoomId(r.id)}
+                    className={cn(
+                      'rounded-2xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-95',
+                      assignRoomId === r.id
+                        ? 'bg-brand-500 text-white shadow-sm'
+                        : 'bg-ink-100 text-ink-600',
+                    )}
+                  >
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {unassigned.map((e) => {
+              const checked = assignSelected.includes(e.id)
+              return (
+                <label
+                  key={e.id}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 transition-colors',
+                    checked ? 'bg-brand-50' : 'bg-ink-100/60 hover:bg-ink-100',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setAssignSelected((prev) =>
+                        prev.includes(e.id) ? prev.filter((x) => x !== e.id) : [...prev, e.id],
+                      )
+                    }
+                    className="h-4 w-4 accent-current text-brand-500"
+                  />
+                  <span className="text-sm font-semibold text-ink-900">{e.label}</span>
+                  <span className="ml-auto text-xs text-ink-500">
+                    {WEEKDAY_LABELS[e.dayIdx]} · {periodLabel(e.periodId)}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      </Dialog>
     </>
+
   )
 }
 
