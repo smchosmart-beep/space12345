@@ -423,6 +423,27 @@ export type Database = {
       }
     }
     Views: {
+      profiles_public: {
+        Row: {
+          avatar_url: string | null
+          id: string | null
+          name: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          id?: string | null
+          name?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          id?: string | null
+          name?: string | null
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
       reservations_public: {
         Row: {
           date: string | null
