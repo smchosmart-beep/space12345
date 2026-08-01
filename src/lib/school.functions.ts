@@ -31,23 +31,18 @@ export const verifySchoolCode = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-/** 호출자가 관리자인지 확인 (user_roles 조회, RLS 적용) */
-async function assertAdmin(context: { supabase: ReturnType<typeof createAdminCheckClient>; userId: string }) {
-  const { data, error } = await context.supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", context.userId)
-    .eq("role", "admin")
-    .maybeSingle();
-  if (error || !data) throw new Error("Forbidden");
-}
-type createAdminCheckClient = never;
-
 /** 관리자 전용: 새 학교 인증코드 발급 */
 export const reissueSchoolCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context as never);
+    const admin = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (admin.error || !admin.data) throw new Error("Forbidden");
+
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const value = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -60,7 +55,14 @@ export const reissueSchoolCode = createServerFn({ method: "POST" })
 export const listUserContacts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context as never);
+    const admin = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (admin.error || !admin.data) throw new Error("Forbidden");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("profiles")
@@ -68,4 +70,5 @@ export const listUserContacts = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return (data ?? []) as { id: string; email: string; last_seen_at: string | null }[];
   });
+
 
