@@ -148,6 +148,26 @@ export function MySchedulePage() {
         </div>
       )}
 
+      {isManager && unassigned.length > 0 && (
+        <div className="mb-4 rounded-2xl bg-amber-50 p-6">
+          <div className="flex flex-wrap items-start gap-3">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+            <div className="min-w-[200px] flex-1 text-sm leading-relaxed text-amber-900">
+              <p className="font-bold">장소 미지정 수업 {unassigned.length}건</p>
+              <p className="mt-1 text-amber-800">
+                장소를 지정하지 않은 수업은 다른 선생님 화면에 잠금(회색 칸)으로 표시되지 않습니다.
+                특별실에서 진행하는 수업만 골라 지정해 주세요.
+              </p>
+            </div>
+            <Button variant="ghost" onClick={openAssign}>
+              <DoorOpen size={15} /> 골라서 지정
+            </Button>
+          </div>
+        </div>
+      )}
+
+
+
       <div className="surface mb-4 flex items-start gap-3 p-6">
         <Info size={17} className="mt-0.5 shrink-0 text-brand-500" />
         <div className="text-sm leading-relaxed text-ink-600">
