@@ -242,6 +242,58 @@ export type Database = {
           },
         ]
       }
+      room_fixed_slots: {
+        Row: {
+          created_at: string
+          day_idx: number
+          entry_id: string
+          label: string
+          period_id: string
+          room_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          day_idx: number
+          entry_id: string
+          label?: string
+          period_id: string
+          room_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          day_idx?: number
+          entry_id?: string
+          label?: string
+          period_id?: string
+          room_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_fixed_slots_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: true
+            referencedRelation: "schedule_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_fixed_slots_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_fixed_slots_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_managers: {
         Row: {
           created_at: string
@@ -436,51 +488,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "reservations_room_id_fkey"
-            columns: ["room_id"]
-            isOneToOne: false
-            referencedRelation: "rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      schedule_entries_public: {
-        Row: {
-          day_idx: number | null
-          id: string | null
-          kind: Database["public"]["Enums"]["schedule_kind"] | null
-          label: string | null
-          period_id: string | null
-          room_id: string | null
-          user_id: string | null
-        }
-        Insert: {
-          day_idx?: number | null
-          id?: string | null
-          kind?: Database["public"]["Enums"]["schedule_kind"] | null
-          label?: string | null
-          period_id?: string | null
-          room_id?: string | null
-          user_id?: never
-        }
-        Update: {
-          day_idx?: number | null
-          id?: string | null
-          kind?: Database["public"]["Enums"]["schedule_kind"] | null
-          label?: string | null
-          period_id?: string | null
-          room_id?: string | null
-          user_id?: never
-        }
-        Relationships: [
-          {
-            foreignKeyName: "schedule_entries_period_id_fkey"
-            columns: ["period_id"]
-            isOneToOne: false
-            referencedRelation: "periods"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "schedule_entries_room_id_fkey"
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "rooms"
