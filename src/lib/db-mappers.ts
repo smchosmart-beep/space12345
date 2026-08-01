@@ -125,7 +125,7 @@ export function mapProfileToUser(
   return {
     id: p.id,
     name: p.name,
-    email: p.email,
+    email: p.email ?? "",
     avatarUrl: p.avatar_url ?? undefined,
     role: highest,
     managedRoomIds,
