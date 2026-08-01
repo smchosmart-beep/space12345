@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarRange, DoorOpen, Eraser, Info, Trash2 } from 'lucide-react'
+import { AlertTriangle, CalendarRange, DoorOpen, Eraser, Info, Trash2 } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import { Button, EmptyState, PageHeader, Skeleton } from '@/components/ui/primitives'
 import { ConfirmDialog } from '@/components/dialogs'
@@ -16,6 +16,7 @@ export function MySchedulePage() {
     upsertScheduleEntry,
     removeScheduleEntry,
     clearMySchedule,
+    assignScheduleEntriesRoom,
     currentUser,
     periods,
     rooms,
@@ -28,6 +29,10 @@ export function MySchedulePage() {
   const [kind, setKind] = useState<ScheduleEntryKind>('class')
   const [roomId, setRoomId] = useState<string | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [assignRoomId, setAssignRoomId] = useState<string | null>(null)
+  const [assignSelected, setAssignSelected] = useState<string[]>([])
+  const [assignBusy, setAssignBusy] = useState(false)
 
   const mine = useMemo(
     () => scheduleEntries.filter((e) => e.userId === currentUser?.id),
@@ -42,13 +47,42 @@ export function MySchedulePage() {
 
   const myRooms = rooms.filter((r) => currentUser?.managedRoomIds.includes(r.id) && r.isActive)
   const isManager = myRooms.length > 0
+  const soleRoomId = myRooms.length === 1 ? myRooms[0].id : null
+
+  // 장소 미지정 내 수업
+  const unassigned = useMemo(
+    () => mine.filter((e) => e.kind === 'class' && !e.roomId),
+    [mine],
+  )
+
+  const periodLabel = (pid: string) => periods.find((p) => p.id === pid)?.label ?? pid
+
+  const openAssign = () => {
+    setAssignRoomId(myRooms[0]?.id ?? null)
+    setAssignSelected([])
+    setAssignOpen(true)
+  }
+
+  const runAssign = async () => {
+    if (!assignRoomId || assignSelected.length === 0) return
+    setAssignBusy(true)
+    const ok = await assignScheduleEntriesRoom(assignSelected, assignRoomId)
+    setAssignBusy(false)
+    setAssignOpen(false)
+    toast(
+      ok
+        ? `${assignSelected.length}칸을 ${rooms.find((r) => r.id === assignRoomId)?.name}(으)로 지정했어요.`
+        : '지정에 실패했어요. 잠시 후 다시 시도해 주세요.',
+    )
+  }
 
   const openCell = (dayIdx: number, periodId: string) => {
     const existing = index.get(`${dayIdx}_${periodId}`)
     setTarget({ dayIdx, periodId })
     setLabel(existing?.label ?? '')
     setKind(existing?.kind ?? 'class')
-    setRoomId(existing?.roomId ?? null)
+    // 담당 공간이 정확히 1개일 때만 새 칸의 기본 장소를 그 공간으로
+    setRoomId(existing ? (existing.roomId ?? null) : soleRoomId)
   }
 
   const save = () => {
@@ -113,6 +147,26 @@ export function MySchedulePage() {
           </div>
         </div>
       )}
+
+      {isManager && unassigned.length > 0 && (
+        <div className="mb-4 rounded-2xl bg-amber-50 p-6">
+          <div className="flex flex-wrap items-start gap-3">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+            <div className="min-w-[200px] flex-1 text-sm leading-relaxed text-amber-900">
+              <p className="font-bold">장소 미지정 수업 {unassigned.length}건</p>
+              <p className="mt-1 text-amber-800">
+                장소를 지정하지 않은 수업은 다른 선생님 화면에 잠금(회색 칸)으로 표시되지 않습니다.
+                특별실에서 진행하는 수업만 골라 지정해 주세요.
+              </p>
+            </div>
+            <Button variant="ghost" onClick={openAssign}>
+              <DoorOpen size={15} /> 골라서 지정
+            </Button>
+          </div>
+        </div>
+      )}
+
+
 
       <div className="surface mb-4 flex items-start gap-3 p-6">
         <Info size={17} className="mt-0.5 shrink-0 text-brand-500" />
@@ -260,10 +314,14 @@ export function MySchedulePage() {
                   </button>
                 ))}
               </div>
-              {roomId && (
+              {roomId ? (
                 <p className="mt-2 text-xs leading-relaxed text-amber-700">
                   이 시간 {rooms.find((r) => r.id === roomId)?.name}은 매주 잠겨서 다른 선생님이
                   예약할 수 없게 됩니다.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-ink-500">
+                  장소를 지정하지 않으면 다른 선생님 화면에 잠금으로 표시되지 않습니다.
                 </p>
               )}
             </div>
@@ -308,7 +366,82 @@ export function MySchedulePage() {
           toast('시간표를 비웠어요.')
         }}
       />
+
+      <Dialog
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title="특별실 수업 골라서 지정"
+        description="체크한 수업만 담당 공간의 고정 시간표로 잠깁니다. 방과후·업무 등은 체크하지 마세요."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAssignOpen(false)}>
+              취소
+            </Button>
+            <Button
+              onClick={runAssign}
+              disabled={assignBusy || !assignRoomId || assignSelected.length === 0}
+            >
+              {assignSelected.length}칸 지정
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {myRooms.length > 1 && (
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-ink-700">지정할 공간</label>
+              <div className="flex flex-wrap gap-2">
+                {myRooms.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => setAssignRoomId(r.id)}
+                    className={cn(
+                      'rounded-2xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-95',
+                      assignRoomId === r.id
+                        ? 'bg-brand-500 text-white shadow-sm'
+                        : 'bg-ink-100 text-ink-600',
+                    )}
+                  >
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {unassigned.map((e) => {
+              const checked = assignSelected.includes(e.id)
+              return (
+                <label
+                  key={e.id}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 transition-colors',
+                    checked ? 'bg-brand-50' : 'bg-ink-100/60 hover:bg-ink-100',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setAssignSelected((prev) =>
+                        prev.includes(e.id) ? prev.filter((x) => x !== e.id) : [...prev, e.id],
+                      )
+                    }
+                    className="h-4 w-4 accent-current text-brand-500"
+                  />
+                  <span className="text-sm font-semibold text-ink-900">{e.label}</span>
+                  <span className="ml-auto text-xs text-ink-500">
+                    {WEEKDAY_LABELS[e.dayIdx]} · {periodLabel(e.periodId)}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      </Dialog>
     </>
+
   )
 }
 
