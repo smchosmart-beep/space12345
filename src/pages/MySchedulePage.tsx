@@ -314,10 +314,14 @@ export function MySchedulePage() {
                   </button>
                 ))}
               </div>
-              {roomId && (
+              {roomId ? (
                 <p className="mt-2 text-xs leading-relaxed text-amber-700">
                   이 시간 {rooms.find((r) => r.id === roomId)?.name}은 매주 잠겨서 다른 선생님이
                   예약할 수 없게 됩니다.
+                </p>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-ink-500">
+                  장소를 지정하지 않으면 다른 선생님 화면에 잠금으로 표시되지 않습니다.
                 </p>
               )}
             </div>
