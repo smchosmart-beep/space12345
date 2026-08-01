@@ -443,16 +443,53 @@ export type Database = {
           },
         ]
       }
+      schedule_entries_public: {
+        Row: {
+          day_idx: number | null
+          id: string | null
+          kind: Database["public"]["Enums"]["schedule_kind"] | null
+          label: string | null
+          period_id: string | null
+          room_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          day_idx?: number | null
+          id?: string | null
+          kind?: Database["public"]["Enums"]["schedule_kind"] | null
+          label?: string | null
+          period_id?: string | null
+          room_id?: string | null
+          user_id?: never
+        }
+        Update: {
+          day_idx?: number | null
+          id?: string | null
+          kind?: Database["public"]["Enums"]["schedule_kind"] | null
+          label?: string | null
+          period_id?: string | null
+          room_id?: string | null
+          user_id?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_entries_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_entries_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
-      admin_list_user_contacts: {
-        Args: never
-        Returns: {
-          email: string
-          id: string
-          last_seen_at: string
-        }[]
-      }
       get_usage_stats: {
         Args: { _from: string; _to: string }
         Returns: {
@@ -462,17 +499,6 @@ export type Database = {
           room_id: string
           room_name: string
         }[]
-      }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
-      is_room_manager: {
-        Args: { _room_id: string; _user_id: string }
-        Returns: boolean
       }
       notify: {
         Args: {
